@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>업그레이드 뱀 게임</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: #1a1a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #game-container {
+            text-align: center;
+        }
+        canvas {
+            background-color: #2c3e50;
+            border: 4px solid #34495e;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            width: 400px;
+            margin-bottom: 15px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: white;
+            background-color: #e74c3c;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="stats">
+            <span>점수: <span id="score">0</span></span>
+            <span>최고 점수: <span id="high-score">0</span></span>
+        </div>
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        <br>
+        <button id="startBtn" onclick="startGame()">게임 시작</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreDisplay = document.getElementById("score");
+        const highScoreDisplay = document.getElementById("high-score");
+        const startBtn = document.getElementById("startBtn");
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake, food, dx, dy, score, highScore = 0;
+        let gameLoop;
+        let gameRunning = false;
+
+        // 게임 변수 초기화
+        function resetVariables() {
+            snake = [{ x: 10, y: 10 }];
+            placeFood();
+            dx = 0;
+            dy = 0;
+            score = 0;
+            scoreDisplay.innerText = score;
+        }
+
+        // 먹이 랜덤 배치 (뱀 몸과 겹치지 않게)
+        function placeFood() {
+            food = {
+                x: Math.floor(Math.random() * tileCount),
+                y: Math.floor(Math.random() * tileCount)
+            };
+            for (let part of snake) {
+                if (part.x === food.x && part.y === food.y) {
+                    placeFood();
+                }
+            }
+        }
+
+        // 메인 게임 루프
+        function drawGame() {
+            moveSnake();
+            if (checkCollision()) {
+                gameOver();
+                return;
+            }
+
+            clearCanvas();
+            drawFood();
+            drawSnake();
+        }
+
+        // 배경 칠하기
+        function clearCanvas() {
+            ctx.fillStyle = "#2c3e50";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // 뱀 그리기 (머리와 몸통 색상 구분)
+        function drawSnake() {
+            snake.forEach((part, index) => {
+                ctx.fillStyle = index === 0 ? "#27ae60" : "#2ecc71";
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize - 2, gridSize - 2);
+            });
+        }
+
+        // 먹이 그리기 (동그란 모양)
+        function drawFood() {
+            ctx.fillStyle = "#e74c3c";
+            ctx.beginPath();
+            ctx.arc(food.x * gridSize + gridSize / 2, food.y * gridSize + gridSize / 2, gridSize / 2 - 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 뱀 이동 처리
+        function moveSnake() {
+            if (dx === 0 && dy === 0) return;
+
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+            snake.unshift(head);
+
+            // 먹이를 먹었을 때
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                scoreDisplay.innerText = score;
+                placeFood();
+            } else {
+                snake.pop(); // 먹지 않았으면 꼬리 자르기
+            }
+        }
+
+        // 충돌 검사
+        function checkCollision() {
+            const head = snake[0];
+            // 벽에 부딪힘
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                return true;
+            }
+            // 자기 몸에 부딪힘
+            for (let i = 1; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 게임 오버 처리
+        function gameOver() {
+            clearInterval(gameLoop);
+            gameRunning = false;
+            startBtn.style.display = "inline-block";
+            startBtn.innerText = "다시 시작";
+
+            // 최고 점수 갱신
+            if (score > highScore) {
+                highScore = score;
+                highScoreDisplay.innerText = highScore;
+            }
+
+            // 게임 오버 화면 출력
+            ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "white";
+            ctx.font = "bold 40px 'Segoe UI'";
+            ctx.textAlign = "center";
+            ctx.fillText("Game Over!", canvas.width / 2, canvas.height / 2);
+        }
+
+        // 게임 시작
+        function startGame() {
+            if (gameRunning) return;
+            gameRunning = true;
+            startBtn.style.display = "none";
+            resetVariables();
+            gameLoop = setInterval(drawGame, 100); // 속도 조절 (100ms)
+        }
+
+        // 키보드 조작 이벤트
+        document.addEventListener("keydown", (event) => {
+            if (!gameRunning) return;
+            const key = event.key;
+            
+            // 현재 이동 방향과 반대로는 갈 수 없음
+            const goingUp = dy === -1;
+            const goingDown = dy === 1;
+            const goingRight = dx === 1;
+            const goingLeft = dx === -1;
+
+            if (key === "ArrowLeft" && !goingRight) { dx = -1; dy = 0; }
+            else if (key === "ArrowUp" && !goingDown) { dx = 0; dy = -1; }
+            else if (key === "ArrowRight" && !goingLeft) { dx = 1; dy = 0; }
+            else if (key === "ArrowDown" && !goingUp) { dx = 0; dy = 1; }
+        });
+
+        // 초기 화면 그리기
+        clearCanvas();
+    </script>
+</body>
+</html>
